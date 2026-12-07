@@ -213,3 +213,21 @@ cython_debug/
 >>>>>>> temp-patch
 # Environment variables file
 .env
+
+# runtime data and build output
+*.db
+*.exe
+*.log
+*.spec
+*.bat
+logs/
+evidence/
+reports/
+quarantine/
+instance/
+dist/
+build/
+*.hash
+*.date
+license.key
+.venv/

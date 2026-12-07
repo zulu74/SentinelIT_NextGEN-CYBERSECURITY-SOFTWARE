@@ -12,7 +12,10 @@ from datetime import datetime, timedelta
 import logging
 import os
 import hashlib
-import winreg if platform.system() == "Windows" else None
+try:
+    import winreg  # Windows only
+except ImportError:
+    winreg = None
 
 class SentinelITDataCollector:
     def __init__(self):

@@ -19,22 +19,13 @@ def generate_report():
     os.makedirs(REPORTS_DIR, exist_ok=True)
     now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     with open(REPORT_FILE, "w") as f:
-        f.write(f"SentinelIT Weekly CVE Audit Report
-Generated on: {now}
-
-")
+        f.write(f"SentinelIT Weekly CVE Audit Report\nGenerated on: {now}\n\n")
         for cve in MOCK_CVES:
-            f.write(f"• CVE ID: {cve['id']}
-")
-            f.write(f"  CVSS Score: {cve['score']}/10
-")
-            f.write(f"  Description: {cve['desc']}
-")
-            f.write(f"  Exploitability: {'High' if cve['score'] >= 8.0 else 'Moderate'}
-")
-            f.write(f"  Remediation: {cve['remediation']}
-
-")
+            f.write(f"• CVE ID: {cve['id']}\n")
+            f.write(f"  CVSS Score: {cve['score']}/10\n")
+            f.write(f"  Description: {cve['desc']}\n")
+            f.write(f"  Exploitability: {'High' if cve['score'] >= 8.0 else 'Moderate'}\n")
+            f.write(f"  Remediation: {cve['remediation']}\n\n")
     return REPORT_FILE
 
 # Example run

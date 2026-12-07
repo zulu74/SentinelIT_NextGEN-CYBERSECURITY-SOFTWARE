@@ -1,16 +1,15 @@
-Custom License
+Copyright (c) 2025-2026 James Zulu / Diakris Zulu Investments Projects.
+All rights reserved.
 
-Copyright (c) 2025 zulu74
-# SentinelIT Proprietary License
+This repository is published so that employers, collaborators and reviewers
+can read and evaluate the code. No licence is granted to copy, modify,
+distribute, sublicense, host, sell or use it in production without a written
+agreement from the copyright holder.
 
-© 2025 James Zulu / Diakris Zulu Investments Projects. All rights reserved.
+Evaluation rights: you may clone the repository and run it locally to assess
+it. Nothing else is permitted without permission.
 
-SentinelIT is a proprietary software product. You may not copy, modify, distribute, sublicense, reverse engineer, or use any part of this software or documentation except as explicitly permitted by the copyright holder under a signed agreement (e.g., license agreement or NDA).
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. It is a
+prototype and has not been audited.
 
-This repository contains an overview of features only. Source code, scripts, configurations, and binaries are only available to authorized clients or partners under a legally binding agreement.
-
-Unauthorized use, sharing, or reproduction of any part of this project is strictly prohibited and may lead to legal action.
-
-For licensing inquiries, contact: admin@diakriszuluinvestmentsprojects.co.za
-
-
+Licensing enquiries: admin@diakriszuluinvestmentsprojects.co.za
