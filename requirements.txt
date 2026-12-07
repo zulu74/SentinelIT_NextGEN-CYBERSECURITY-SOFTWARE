@@ -2,7 +2,7 @@
 # The ~150 standalone security modules each import their own extras
 # (psutil, boto3, cryptography, ...); see docs/PROTOTYPE_STATUS.md.
 Flask>=3.0,<4
-Flask-SQLAlchemy>=3.1,<4
+Flask-SQLAlchemy>=3.1.1,<4
 Flask-Login>=0.6.3,<0.7
 Flask-SocketIO>=5.3,<6
 simple-websocket>=1.0
