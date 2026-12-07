@@ -9,7 +9,7 @@ import threading
 
 # Common Zeus behavior indicators (e.g., mutexes, registry entries, file hashes)
 ZEUS_INDICATORS = [
-    "Zbot", "sdra64.exe", "ntos.exe", "lowsec\user.ds", "lowsec\local.ds",
+    "Zbot", "sdra64.exe", "ntos.exe", "lowsec\\user.ds", "lowsec\\local.ds",
     "C:\\WINDOWS\\system32\\sdra64.exe"
 ]
 

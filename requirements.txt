@@ -1,0 +1,10 @@
+# Runtime dependencies for the dashboard (app.py).
+# The ~150 standalone security modules each import their own extras
+# (psutil, boto3, cryptography, ...); see docs/PROTOTYPE_STATUS.md.
+Flask>=3.0,<4
+Flask-SQLAlchemy>=3.1,<4
+Flask-Login>=0.6.3,<0.7
+Flask-SocketIO>=5.3,<6
+simple-websocket>=1.0
+psutil>=5.9
+boto3>=1.34

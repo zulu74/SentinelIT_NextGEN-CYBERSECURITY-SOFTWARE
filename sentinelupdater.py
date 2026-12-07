@@ -34,8 +34,7 @@ def apply_update():
 
 def log_update():
     with open("update_log.txt", "a") as log:
-        log.write(f"Update applied at {datetime.now()}
-")
+        log.write(f"Update applied at {datetime.now()}\n")
 
 if __name__ == "__main__":
     check_for_updates()

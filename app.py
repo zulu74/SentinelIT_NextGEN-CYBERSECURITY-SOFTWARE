@@ -1,26 +1,72 @@
-# enhanced_app.py - SentinelIT Command Center with Real AWS Integration
+"""SentinelIT Command Center: Flask dashboard prototype.
+
+Status: prototype. Real parts: login, user management, host metrics (psutil), optional AWS
+read-only calls. Static demo parts (clearly labelled in the UI): module statuses, the power-grid
+view and sample threat rows. See docs/PROTOTYPE_STATUS.md.
+
+Configuration (environment variables):
+  SENTINELIT_SECRET_KEY       session signing key (random per start if unset: sessions reset)
+  SENTINELIT_ADMIN_EMAIL      first admin account       (default admin@sentinelit.local)
+  SENTINELIT_ADMIN_PASSWORD   first admin password, 12+ characters (random, printed once, if unset)
+  SENTINELIT_DATABASE_URI     SQLAlchemy URI            (default sqlite:///sentinelit.db)
+  SENTINELIT_ALLOWED_ORIGINS  comma-separated Socket.IO origins (default: same origin only)
+  SENTINELIT_DEMO_DATA=1      insert clearly labelled sample threat rows
+  SENTINELIT_HOST / SENTINELIT_PORT / SENTINELIT_DEBUG=1   server binding (default 127.0.0.1:5000)
+"""
 from flask import Flask, render_template, redirect, url_for, request, flash, jsonify
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import LoginManager, UserMixin, login_user, logout_user, current_user, login_required
 from werkzeug.security import check_password_hash, generate_password_hash
 from datetime import datetime, timezone, timedelta
-from flask_socketio import SocketIO, emit
+from flask_socketio import SocketIO
 import boto3
 import psutil
 import threading
 import time
-import json
 import random
-import subprocess
+import secrets
 import os
 
 # --- App setup ---
+DEMO_DATA = os.environ.get("SENTINELIT_DEMO_DATA") == "1"
+DEMO_NOTICE = ("Prototype: module statuses, the power-grid view and any rows marked [DEMO] are "
+               "static sample data, not live detections.")
+
 app = Flask(__name__)
-app.config['SECRET_KEY'] = 'supersecretkey'
-app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///sentinelit.db'
+_secret = os.environ.get("SENTINELIT_SECRET_KEY")
+if not _secret:
+    print("WARNING: SENTINELIT_SECRET_KEY not set; using a random key (sessions reset on restart)")
+app.config['SECRET_KEY'] = _secret or secrets.token_hex(32)
+app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get("SENTINELIT_DATABASE_URI", "sqlite:///sentinelit.db")
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 db = SQLAlchemy(app)
-socketio = SocketIO(app, cors_allowed_origins="*")
+_origins = [o.strip() for o in os.environ.get("SENTINELIT_ALLOWED_ORIGINS", "").split(",") if o.strip()]
+socketio = SocketIO(app, cors_allowed_origins=_origins or None)
+
+
+@app.context_processor
+def inject_demo_notice():
+    return {"demo_notice": DEMO_NOTICE, "now_utc": datetime.now(timezone.utc)}
+
+
+@app.after_request
+def security_headers(resp):
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "DENY")
+    resp.headers.setdefault("Referrer-Policy", "no-referrer")
+    return resp
+
+# Login throttle: 5 failures per email+address in 15 minutes (in memory, single process).
+_FAILED_LOGINS = {}
+_MAX_FAILS, _WINDOW = 5, 15 * 60
+
+
+def _throttled(key):
+    now = time.time()
+    _FAILED_LOGINS[key] = [t for t in _FAILED_LOGINS.get(key, []) if now - t < _WINDOW]
+    return len(_FAILED_LOGINS[key]) >= _MAX_FAILS
 
 login_manager = LoginManager()
 login_manager.init_app(app)
@@ -124,6 +170,8 @@ class AWSMonitor:
 
 # --- Security Modules Monitor ---
 class SecurityModulesMonitor:
+    """Registry of the prototype's modules. Statuses are STATIC demo values: nothing here
+    checks that a module is actually running. See docs/PROTOTYPE_STATUS.md."""
     def __init__(self):
         self.modules = {
             'ThreatDNA': {'status': 'active', 'alerts': 0, 'description': 'Advanced malware fingerprint detection'},
@@ -206,18 +254,17 @@ def background_monitoring():
             # Get real system metrics
             metrics = get_real_system_metrics()
             
-            # Store metrics in database
-            metric_entry = SystemMetrics(
-                cpu_usage=metrics['cpu_usage'],
-                memory_usage=metrics['memory_usage'],
-                disk_usage=metrics['disk_usage'],
-                network_in=metrics['network_in'],
-                network_out=metrics['network_out'],
-                active_threats=random.randint(0, 5),
-                module_name='SystemMonitor'
-            )
-            
             with app.app_context():
+                # Store metrics in database (active_threats = open ThreatLog rows)
+                metric_entry = SystemMetrics(
+                    cpu_usage=metrics['cpu_usage'],
+                    memory_usage=metrics['memory_usage'],
+                    disk_usage=metrics['disk_usage'],
+                    network_in=metrics['network_in'],
+                    network_out=metrics['network_out'],
+                    active_threats=ThreatLog.query.filter(ThreatLog.status != 'resolved').count(),
+                    module_name='SystemMonitor'
+                )
                 db.session.add(metric_entry)
                 db.session.commit()
                 
@@ -308,7 +355,7 @@ def api_user_statistics():
         'investigating_users': investigating_users,
         'total_threats_blocked': total_threats,
         'recent_threats': recent_threats,
-        'system_uptime': 98.7
+        'uptime_hours': round((time.time() - psutil.boot_time()) / 3600, 1)
     })
 
 # === Routes ===
@@ -326,12 +373,18 @@ def login():
         if not email or not password:
             flash('Provide email and password','error')
             return render_template('login.html')
+        key = (email.lower(), request.remote_addr)
+        if _throttled(key):
+            flash('Too many attempts. Try again later.', 'error')
+            return render_template('login.html'), 429
         user = User.query.filter_by(email=email).first()
         if user and check_password_hash(user.password, password):
+            _FAILED_LOGINS.pop(key, None)
             login_user(user)
             user.last_seen = datetime.now(timezone.utc)
             db.session.commit()
             return redirect(url_for('dashboard'))
+        _FAILED_LOGINS.setdefault(key, []).append(time.time())
         flash('Invalid email or password','error')
     return render_template('login.html')
 
@@ -376,7 +429,6 @@ def dashboard():
         
         # Get user statistics
         total_users = User.query.count()
-        active_users = User.query.filter_by(status='active').count()
         threats_today = ThreatLog.query.filter(
             ThreatLog.timestamp >= datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
         ).count()
@@ -400,14 +452,14 @@ def dashboard():
         print(f"Dashboard error: {e}")
         # Fallback data
         minimal_data = {
-            'connected_agents': 19,
+            'connected_agents': 0,
             'user_count': max(1, User.query.count()),
             'current_user': current_user.email,
             'user_role': current_user.role,
             'deployment_mode': "enterprise",
             'system_metrics': get_real_system_metrics(),
-            'uptime': '24:15:30',
-            'threats_today': random.randint(0, 10),
+            'uptime': 'unavailable',
+            'threats_today': 0,
             'active_modules': security_monitor.get_all_modules(),
             'aws_enabled': aws_monitor.enabled
         }
@@ -441,15 +493,19 @@ def add_user():
     
     try:
         email = request.form.get('email')
-        name = request.form.get('name')
         role = request.form.get('role', 'user')
         department = request.form.get('department', 'IT Security')
         
         if User.query.filter_by(email=email).first():
             return jsonify({'success': False, 'message': 'User already exists'})
         
-        # Generate random password for demo
-        temp_password = f"TempPass{random.randint(1000, 9999)}"
+        if not email or '@' not in email:
+            return jsonify({'success': False, 'message': 'A valid email is required'})
+        if role not in ('user', 'analyst', 'admin'):
+            return jsonify({'success': False, 'message': 'Unknown role'})
+
+        # One-time temporary password, shown to the admin once and never stored in clear
+        temp_password = secrets.token_urlsafe(12)
         
         new_user = User(
             email=email,
@@ -457,7 +513,7 @@ def add_user():
             role=role,
             department=department,
             security_profile="enterprise",
-            endpoints_count=random.randint(1, 5),
+            endpoints_count=0,
             threats_detected=0,
             status="active"
         )
@@ -470,8 +526,10 @@ def add_user():
             'message': f'User added successfully. Temporary password: {temp_password}'
         })
         
-    except Exception as e:
-        return jsonify({'success': False, 'message': str(e)})
+    except Exception:
+        db.session.rollback()
+        app.logger.exception('add_user failed')
+        return jsonify({'success': False, 'message': 'Could not add user'})
 
 @app.route('/threat_logs')
 @login_required
@@ -521,38 +579,39 @@ def amp_grid_dashboard():
                     'severity': 'high'
                 }
             ],
-            'substations': []
+            'substations': [],
+            'demo_data': True
         }
         
-        # Generate substation data
+        # Generate substation data (random sample values for the demo view)
         for i in range(1, 16):
             grid_data['substations'].append({
                 'id': f'Grid-North-{i:02d}', 
                 'status': 'online', 
-                'load': random.uniform(60, 95), 
-                'voltage': random.uniform(220, 240)
+                'load': random.uniform(60, 95),  # noqa: S311  (demo data, not security-relevant) 
+                'voltage': random.uniform(220, 240)  # noqa: S311  (demo data, not security-relevant)
             })
         
         for i in range(1, 16):
             grid_data['substations'].append({
                 'id': f'Grid-South-{i:02d}', 
                 'status': 'offline' if i == 12 else 'online', 
-                'load': random.uniform(60, 95), 
-                'voltage': random.uniform(220, 240)
+                'load': random.uniform(60, 95),  # noqa: S311  (demo data, not security-relevant) 
+                'voltage': random.uniform(220, 240)  # noqa: S311  (demo data, not security-relevant)
             })
         
         for i in range(1, 16):
             grid_data['substations'].append({
                 'id': f'Grid-East-{i:02d}', 
                 'status': 'online', 
-                'load': random.uniform(60, 95), 
-                'voltage': random.uniform(220, 240)
+                'load': random.uniform(60, 95),  # noqa: S311  (demo data, not security-relevant) 
+                'voltage': random.uniform(220, 240)  # noqa: S311  (demo data, not security-relevant)
             })
         
         return render_template('amp_grid_dashboard.html', grid_data=grid_data)
         
-    except Exception as e:
-        print(f"Power grid dashboard error: {e}")
+    except Exception:
+        app.logger.exception('power grid dashboard failed')
         # Fallback minimal grid data
         minimal_grid = {
             'total_substations': 45,
@@ -563,6 +622,7 @@ def amp_grid_dashboard():
             'frequency': 50.02,
             'power_factor': 0.95,
             'recent_alerts': [],
+            'demo_data': True,
             'substations': [{'id': f'Grid-{i:02d}', 'status': 'online', 'load': 75.0, 'voltage': 230.0} for i in range(1, 46)]
         }
         return render_template('amp_grid_dashboard.html', grid_data=minimal_grid)
@@ -586,50 +646,58 @@ def init_database():
     with app.app_context():
         db.create_all()
         
-        # Create admin user if not exists
-        admin = User.query.filter_by(email='admin@sentinelit.com').first()
-        if not admin:
+        # Create the first admin if there is none. No default password exists.
+        if User.query.filter_by(role='admin').first() is None:
+            admin_email = os.environ.get('SENTINELIT_ADMIN_EMAIL', 'admin@sentinelit.local')
+            admin_password = os.environ.get('SENTINELIT_ADMIN_PASSWORD', '')
+            generated = False
+            if len(admin_password) < 12:
+                if admin_password:
+                    print("SENTINELIT_ADMIN_PASSWORD is shorter than 12 characters; generating one")
+                admin_password, generated = secrets.token_urlsafe(16), True
             admin = User(
-                email='admin@sentinelit.com',
-                password=generate_password_hash('admin123'),
+                email=admin_email,
+                password=generate_password_hash(admin_password),
                 role='admin',
                 department='IT Security',
                 security_profile='enterprise',
-                endpoints_count=5,
+                endpoints_count=0,
                 threats_detected=0,
                 status='active'
             )
             db.session.add(admin)
+            if generated:
+                print(f"First admin: {admin_email}  password (shown once): {admin_password}")
         
-        # Add sample threat logs
-        if ThreatLog.query.count() == 0:
+        # Sample threat rows only when explicitly requested, and always labelled
+        if DEMO_DATA and ThreatLog.query.count() == 0:
             sample_threats = [
                 ThreatLog(
                     threat_type='Malware Detection',
                     severity='high',
                     source_ip='203.0.113.45',
                     target_ip='10.0.0.10',
-                    description='WannaCry variant detected by ThreatDNA module',
+                    description='[DEMO] sample row: ransomware-like file detected',
                     status='quarantined',
-                    module_source='ThreatDNA'
+                    module_source='DEMO'
                 ),
                 ThreatLog(
                     threat_type='Suspicious USB Activity',
                     severity='medium',
                     source_ip='192.168.1.100',
                     target_ip='10.0.0.5',
-                    description='Unauthorized USB device detected by USBWatch',
+                    description='[DEMO] sample row: unauthorised USB device',
                     status='investigating',
-                    module_source='USBWatch'
+                    module_source='DEMO'
                 ),
                 ThreatLog(
                     threat_type='IoT Device Anomaly',
                     severity='medium',
                     source_ip='192.168.1.50',
                     target_ip='10.0.0.1',
-                    description='IoT device showing suspicious network behavior',
+                    description='[DEMO] sample row: IoT device behaving oddly',
                     status='isolated',
-                    module_source='IoTMonitor'
+                    module_source='DEMO'
                 )
             ]
             
@@ -650,20 +718,27 @@ def init_database():
                 db.session.add(new_module)
         
         db.session.commit()
-        print("✅ Database initialized with sample data")
+        print("Database initialised")
 
 # === Main application startup ===
 if __name__ == "__main__":
     try:
         init_database()
         print("🔐 SentinelIT Enterprise EDR Starting...")
-        print("📊 Real-time monitoring enabled")
+        print("Host metrics monitoring enabled")
         print("☁️  AWS integration:", "enabled" if aws_monitor.enabled else "disabled")
         print("🛡️  Security modules active:", len(security_monitor.get_all_modules()))
-        print("🌐 Starting Flask-SocketIO server on http://0.0.0.0:5000")
+        print("Starting Flask-SocketIO dev server")
         print("=== SentinelIT Enterprise Ready ===")
         
-        socketio.run(app, host='0.0.0.0', port=5000, debug=True, allow_unsafe_werkzeug=True)
+        # Development server only. For real use put gunicorn (eventlet/gevent) behind TLS.
+        socketio.run(
+            app,
+            host=os.environ.get("SENTINELIT_HOST", "127.0.0.1"),
+            port=int(os.environ.get("SENTINELIT_PORT", "5000")),
+            debug=os.environ.get("SENTINELIT_DEBUG") == "1",
+            allow_unsafe_werkzeug=True,
+        )
     except Exception as e:
         print(f"❌ Application startup error: {e}")
         raise

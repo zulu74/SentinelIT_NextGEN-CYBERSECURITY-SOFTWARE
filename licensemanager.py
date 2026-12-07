@@ -1,4 +1,4 @@
-​You​
+You
 import os
 import json
 import datetime

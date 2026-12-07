@@ -394,6 +394,7 @@
     </style>
 </head>
 <body>
+<div style="background:#5a4600;color:#fff;padding:6px 12px;font:13px sans-serif;text-align:center">{{ demo_notice }}</div>
     {% include 'universal_nav.html' %}
     <div class="custom-cursor" id="customCursor"></div>
 
@@ -414,26 +415,26 @@
 
     <div class="hud">
     <h1>🌌 NETWORK UNIVERSE</h1>
-    <div style="color: #00ff41; font-weight: bold;">Status: QUANTUM MONITORING ACTIVE</div>
+    <div style="color: #00ff41; font-weight: bold;">Status: demo visualisation</div>
     <div>Nodes Tracked: <span id="nodeCount" style="color: #00ff41; font-weight: bold;">0</span></div>
     <div>Threats Detected: <span style="color: #ff4444; font-weight: bold;" id="threatCount">0</span></div>
-    <div>AI Confidence: <span style="color: #ffd700; font-weight: bold;" id="aiConfidence">98.7%</span></div>
+    <div>AI Confidence: <span style="color: #ffd700; font-weight: bold;" id="aiConfidence">n/a</span></div>
     
     <div class="hud-stats">
         <div class="stat-item">
-            <div class="stat-value" id="packetsPerSec">2.4M</div>
+            <div class="stat-value" id="packetsPerSec">n/a</div>
             <div class="stat-label">Packets/sec</div>
         </div>
         <div class="stat-item">
-            <div class="stat-value" id="networkLoad">67%</div>
+            <div class="stat-value" id="networkLoad">n/a</div>
             <div class="stat-label">Network Load</div>
         </div>
         <div class="stat-item">
-            <div class="stat-value" id="responseTime">0.8ms</div>
+            <div class="stat-value" id="responseTime">n/a</div>
             <div class="stat-label">Response Time</div>
         </div>
         <div class="stat-item">
-            <div class="stat-value" id="uptime">99.97%</div>
+            <div class="stat-value" id="uptime">{{ data.uptime }}</div>
             <div class="stat-label">System Uptime</div>
         </div>
     </div>

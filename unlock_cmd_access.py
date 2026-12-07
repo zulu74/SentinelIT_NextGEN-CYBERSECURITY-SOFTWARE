@@ -1,7 +1,10 @@
 
 import os
 import ctypes
-import winreg
+try:
+    import winreg  # Windows only
+except ImportError:
+    winreg = None
 
 def enable_cmd_and_powershell():
     print("[+] Attempting to restore CMD and PowerShell access...")
@@ -20,7 +23,7 @@ def enable_cmd_and_powershell():
 
     try:
         # Re-enable PowerShell by renaming the backup or restoring execution policy
-        os.system("powershell -Command "Set-ExecutionPolicy RemoteSigned -Scope CurrentUser -Force"")
+        os.system('powershell -Command "Set-ExecutionPolicy RemoteSigned -Scope CurrentUser -Force"')
         print("[✓] PowerShell execution policy restored.")
     except Exception as e:
         print(f"[!] Error restoring PowerShell: {e}")

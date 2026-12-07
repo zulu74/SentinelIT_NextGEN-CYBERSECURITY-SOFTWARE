@@ -1,98 +1,79 @@
-# SentinelIT 🛡️
+# SentinelIT NextGEN: Cybersecurity Prototype
 
-**AI-Powered Cybersecurity Suite for Resource-Constrained Environments**
+[![CI](https://github.com/zulu74/SentinelIT_NextGEN-CYBERSECURITY-SOFTWARE/actions/workflows/ci.yml/badge.svg)](https://github.com/zulu74/SentinelIT_NextGEN-CYBERSECURITY-SOFTWARE/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.11%2B-blue)
+![Status](https://img.shields.io/badge/status-hackathon%20prototype-orange)
 
-SentinelIT is a next-generation cybersecurity system built for speed, resilience, and intelligent protection. Designed to thrive in resource-limited environments across Africa, it offers real-time threat detection, self-healing, offline-first architecture, and AI-assisted defense for decentralized, low-power machines.
+A Flask security dashboard plus ~150 small, standalone Python monitoring modules
+(USB, DNS, honeypots, SIEM-style logging, CVE checks, quarantine and more),
+built for low-resource offices in Africa. It began as an entry for the
+**Africa Deep Tech Challenge 2025** and the **Bolt Hackathon**.
 
----
+> **Honest status:** this is a **hackathon prototype**, not a finished product.
+> The dashboard, login, database and threat log are real and tested. Many
+> detection modules are demonstrations, and some use simulated events. Exactly
+> which is which is documented in [docs/PROTOTYPE_STATUS.md](docs/PROTOTYPE_STATUS.md).
+> The production-grade work is in my other repositories (see below).
 
-## 🚀 Key Features
+## What works and is tested
 
-- **Modular Architecture** — Each function runs independently (USB scanning, memory watch, network inspection, CVE checks, etc.)
-- **Self-Healing** — Auto-recovers modules and maintains system integrity via `selfmaintainer.py`
-- **Offline Capabilities** — No reliance on cloud; each node (branch computer) performs its own threat detection
-- **AI-Enhanced Detection** — Uses behavioral patterns and attack fingerprints to detect advanced threats
-- **Live Dashboard** — Real-time system stats and multi-node visibility via `app.py`
-- **Multi-Node Monitoring** — Branch-based or device-based threat reporting (e.g., `Computer-1`, `Computer-2`, up to `Computer-1000`)
-- **Port & Protocol Enforcement** — Includes watchdogs for FTP, SNMP, and lockdown enforcement
-- **Customizable Threat Reporting** — Categorized by severity: High, Medium, Low
-- **PhantomStaff Integration** — Embedded voice + AI assistant for system responses
-- **Tray Icon Runner** — Light system tray presence for user visibility
-- **Encrypted Audit & SOC2 Support** — Adds continuous compliance audit logging and CVE tracking
+- Login with hashed passwords, role checks (admin-only user creation), login throttling (5 failures in 15 minutes returns HTTP 429)
+- No default credentials: the first admin password is generated at first start (or set with environment variables)
+- Dashboard and threat log backed by SQLite, live updates over Socket.IO
+- Security headers, HttpOnly/SameSite cookies, same-origin Socket.IO
+- Demo data is **off by default** and labelled `[DEMO]` when enabled
+- 15 automated tests (`pytest`), lint and security scan in CI
 
----
-
-## 🔧 Technologies Used
-
-- **Languages:** Python 3.11+
-- **Frameworks:** Flask, Flask-SocketIO, SQLAlchemy, Flask-Login
-- **Databases:** SQLite (default)
-- **System Monitoring:** psutil
-- **UI:** HTML/CSS (with Socket.IO updates)
-- **Security Modules:** Custom modules (siemcore, threatdna, quarantine, lockdown, patchcheckv2, etc.)
-
----
-
-## 🌍 Why It Matters
-
-SentinelIT was created for **Africa Deep Tech Challenge 2025** to demonstrate that powerful, intelligent cybersecurity is achievable even without high-end servers or unlimited internet. SentinelIT proves that national-grade defense is possible in:
-
-- Rural clinics and schools
-- Municipal branches
-- Field offices and mobile laptops
-- Power-interrupted or air-gapped networks
-
----
-
-## 🧪 Modules List (Partial)
-
-- `phantomstaff.py` — AI security assistant
-- `threatdna.py` — Threat pattern intelligence
-- `usbwatch.py` — Malicious USB and payload detection
-- `patchcheckv2.py` — System vulnerability audit + CVE
-- `dashboard_server.py` — Live metrics dashboard
-- `lockdown.py` — CMD/policy lock enforcement
-- `memorywatch.py`, `kernelwatch.py`, `powerwatch.py`, etc.
-- `app.py` — Main Flask app with user login + multi-node dashboard
-- `selfmaintainer.py` — Healing and auto-repair system
-
----
-
-## 🧠 Inspired By
-
-Built for the **Bolt Hackathon** and **Africa Deep Tech Challenge**, SentinelIT was inspired by the challenges in securing decentralized, low-resourced offices in Africa. We saw a gap in enterprise-level protection for remote, offline, or underpowered systems—and we filled it.
-
----
-
-## 🛠️ How to Run
+## Run it
 
 ```bash
-# Clone
-$ git clone https://github.com/yourusername/SentinelIT_Build.git
-$ cd SentinelIT_Build
-
-# Install dependencies (create a venv recommended)
-$ pip install -r requirements.txt
-
-# Launch full system
-$ python ultimate_main.py
-
-# Launch dashboard (in another terminal)
-$ python app.py
+git clone https://github.com/zulu74/SentinelIT_NextGEN-CYBERSECURITY-SOFTWARE.git
+cd SentinelIT_NextGEN-CYBERSECURITY-SOFTWARE
+python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python app.py        # prints the first-admin password ONCE, serves http://127.0.0.1:5000
 ```
 
----
+| Variable | Purpose |
+|---|---|
+| `SENTINELIT_SECRET_KEY` | Flask session key (random per start if unset) |
+| `SENTINELIT_ADMIN_EMAIL` / `SENTINELIT_ADMIN_PASSWORD` | First admin (otherwise a random password is printed once) |
+| `SENTINELIT_DATABASE_URI` | Database (default: local SQLite) |
+| `SENTINELIT_ALLOWED_ORIGINS` | Extra Socket.IO origins (default: same-origin) |
+| `SENTINELIT_DEMO_DATA=1` | Insert labelled `[DEMO]` sample threats |
+| `SENTINELIT_HOST` / `_PORT` / `_DEBUG` | Binds to `127.0.0.1` by default; debug is opt-in |
 
-## ✅ Admin Credentials
-Default login after setup:
-- **Email:** admin@sentinel.com
-- **Password:** admin123
+`app.py` uses Flask's development server. Put it behind a real WSGI server and TLS before exposing it.
 
----
+## Run the tests
 
-## 🧩 License
-This software is provided for ethical and educational use. For enterprise usage or partnership, contact the creator.
+```bash
+pip install -r requirements-dev.txt
+pytest -q tests
+```
 
----
+## Repository map
 
-> Built with ❤️ by Zulu
+- `app.py`: dashboard, login, API, Socket.IO
+- `templates/`, `static/`: UI
+- `*.py` modules: standalone monitors and traps (see the status document)
+- `yara_rules/`, `go_modules/`: detection rules and a Go helper
+- `docs/PROTOTYPE_STATUS.md`: what is real, what is simulated, what was removed
+
+## More serious work
+
+| Repository | What it shows |
+|---|---|
+| [secure-ingest-vault](https://github.com/zulu74/secure-ingest-vault) | Post-quantum hybrid encryption, sessions, WebAuthn passkeys, 186 tests |
+| [secure-cloud-landing-zone](https://github.com/zulu74/secure-cloud-landing-zone) | Hardened AWS landing zone with CI |
+| [breach-replay-aws](https://github.com/zulu74/breach-replay-aws) | Replay of cloud breach scenarios |
+| [nexus-workspace](https://github.com/zulu74/nexus-workspace) | Microservice workspace with tests and CI |
+
+## Licence
+
+All rights reserved. The source is visible for evaluation only; see [LICENSE](LICENSE).
+Contact: admin@diakriszuluinvestmentsprojects.co.za
+
+## Security
+
+Found a vulnerability? Please email the address above rather than opening a public issue.
