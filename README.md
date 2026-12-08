@@ -72,7 +72,7 @@ pytest -q tests
 ## Licence
 
 All rights reserved. The source is visible for evaluation only; see [LICENSE](LICENSE).
-Contact: admin@diakriszuluinvestmentsprojects.co.za
+Contact: zuluzuluinvestments@gmail.com
 
 ## Security
 
